@@ -10,6 +10,11 @@ the client rails; see the MTV_Reverie teardown incident).
 - **Repo:** https://github.com/benvmorse314/ground-force (account: benvmorse314)
 - **Vault notes:** `E:\The Lab\40 Areas\44 Health & Fitness\Ground Force\` (hub + Deployment)
 - **KPI:** driver clubhead speed, wk 0 vs wk 12 test days
+- **Sibling app:** Yardage Book (`E:\yardage-book`, same Pages account) - the
+  two apps share the benvmorse314.github.io origin and read each other's
+  localStorage READ-ONLY: Yardage Book reads `gf-data-v1` (driver CHS tests),
+  Ground Force's Progress view reads `yb-data-v1` (`ybLinkCard()`). Neither
+  app may EVER write the other's key.
 
 ## Architecture
 

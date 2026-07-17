@@ -1363,6 +1363,9 @@ function renderProgress(){
   }
   h += '</div><div class="dim small">Driver speed on a Trackman bay is the KPI \u2014 everything else is a proxy. Realistic 12-week target: +2\u20135 mph.</div></div>';
 
+  // yardage book link (read-only)
+  h += ybLinkCard();
+
   // bests
   h += '<div class="card pad"><div class="eyebrow">BEST SETS</div>';
   let any=false;
@@ -1391,6 +1394,56 @@ function renderProgress(){
 }
 
 function findEx(id){ for(const d in PROGRAM){ for(const ex of PROGRAM[d].ex) if(ex.id===id) return ex; } return null; }
+
+/* ---------- YARDAGE BOOK LINK ----------
+   Read-only peek at the sibling app's data (same-origin localStorage).
+   HARD RULE: never write, migrate, or delete yb-data-v1 from here. */
+function ybLinkCard(){
+  try{
+    const head = '<div class="card pad"><div class="eyebrow">YARDAGE BOOK \u00b7 BALL FLIGHT</div>';
+    let raw = null;
+    try{ raw = localStorage.getItem('yb-data-v1'); }catch(e){ return ''; }
+    if(!raw) return head + '<p class="bodytext dim">Log range sessions in Yardage Book on this domain and your driver carry, ball speed and smash appear here automatically \u2014 the program\u2019s output gauge.</p></div>';
+    const d = JSON.parse(raw);
+    if(!d || !Array.isArray(d.bag)) return '';
+    const drv = d.bag.find(c => c && c.type === 'wood' && typeof c.loft === 'number' && c.loft < 13);
+    if(!drv) return '';
+    const numv = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+    const med = a => { if(!a.length) return null; const s = a.slice().sort((x,y)=>x-y); const m = s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; };
+    const win = (d.settings && [3,5,8].indexOf(d.settings.win) >= 0) ? d.settings.win : 5;
+    const full = (Array.isArray(drv.readings) ? drv.readings : []).filter(r => r && typeof r === 'object' && r.sw !== 'chest' && r.sw !== 'hip');
+    const carries = full.map(r => numv(r.c)).filter(v => v !== null);
+    let carry = med(carries.slice(-win)); if(carry === null) carry = numv(drv.carry);
+    let ball = med(full.map(r => numv(r.b)).filter(v => v !== null).slice(-win)); if(ball === null) ball = numv(drv.ball);
+    const club = med(full.map(r => numv(r.s)).filter(v => v !== null).slice(-win));
+    if(carry === null && ball === null && club === null)
+      return head + '<p class="bodytext dim">Yardage Book is installed but has no driver numbers yet. Log a range session and this card lights up.</p></div>';
+    const row = (k, v, extra) => '<div class="wrow"><span>'+k+'</span><span class="mono">'+v+(extra||'')+'</span></div>';
+    let body = '';
+    if(carry !== null) body += row('Driver carry (stock)', Math.round(carry)+' yd');
+    if(ball !== null) body += row('Ball speed', (Math.round(ball*10)/10)+' mph');
+    const t = S && S.tests ? S.tests : null;
+    let tv = null;
+    if(t){
+      const w12 = t.w12 ? parseFloat(t.w12.driver) : NaN;
+      const w0 = t.w0 ? parseFloat(t.w0.driver) : NaN;
+      tv = isFinite(w12) ? w12 : (isFinite(w0) ? w0 : null);
+    }
+    if(club !== null){
+      const dlt = tv !== null ? Math.round((club-tv)*10)/10 : null;
+      body += row('Club speed at the range', (Math.round(club*10)/10)+' mph',
+        dlt !== null && dlt !== 0 ? ' <span class="delta'+(dlt>0?' up':'')+'">'+(dlt>0?'+':'')+dlt+' vs test</span>' : '');
+    }
+    const chs = club !== null ? club : tv;
+    if(ball !== null && chs) body += row('Smash factor', String(Math.round(ball/chs*100)/100));
+    if(carries.length >= 6){
+      const a0 = med(carries.slice(0, 3)), a1 = med(carries.slice(-3));
+      if(a0 !== null && a1 !== null && Math.round(a1-a0) !== 0)
+        body += row('Carry, first sessions \u2192 now', (a1>a0?'+':'')+Math.round(a1-a0)+' yd');
+    }
+    return head + body + '<div class="dim small" style="padding-top:9px">Speed built here \u2192 carry banked there. Read-only view of your Yardage Book driver data.</div></div>';
+  }catch(e){ return ''; }
+}
 
 /* ---------- TUNE VIEW ---------- */
 

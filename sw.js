@@ -2,7 +2,7 @@
    Bump VER on every deploy that changes any cached asset. */
 'use strict';
 
-const VER = 'gf-v2.0.1';
+const VER = 'gf-v2.0.2';
 const SHELL = [
   './',
   'index.html',
