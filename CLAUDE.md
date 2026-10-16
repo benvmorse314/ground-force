@@ -9,6 +9,7 @@ the client rails; see the MTV_Reverie teardown incident).
 - **Live site:** https://benvmorse314.github.io/ground-force/ (GitHub Pages, main branch, root folder)
 - **Repo:** https://github.com/benvmorse314/ground-force (account: benvmorse314)
 - **Vault notes:** `E:\The Lab\40 Areas\44 Health & Fitness\Ground Force\` (hub + Deployment)
+- **Working folder:** G:\ground-force (moved off E: in October 2026)
 - **KPI:** driver clubhead speed, wk 0 vs wk 12 test days
 - **Sibling app:** Yardage Book (`E:\yardage-book`, same Pages account) - the
   two apps share the benvmorse314.github.io origin and read each other's
@@ -28,7 +29,11 @@ so offline works and no CDN is hit at runtime.
 - Views: TRAIN (set logging), PROGRAM (reference), PROGRESS (charts/tests/history), TUNE (settings).
 - Program data: `PROGRAM` / `SCHEME` / `BLOCKS` consts at top of the script.
 - State: single object `S`, persisted to localStorage key **`gf-data-v1`**
-  (logs keyed `date_dayId`, entries per exercise `[{w,r,c}]`; plus settings/swaps/targets/tests/desk).
+  (logs keyed `date_dayId`, entries per exercise `[{w,r,c}]`; plus settings/swaps/targets/tests/desk/hips).
+- **Hip Reset (v2.1):** a daily evening mobility block for early extension on TRAIN, below the
+  Anti-Desk card. `HIPS` (7 check-offs), `HIPS_PRE` (pre-swing list incl. the butt-to-chair
+  drill) and `HIPS_CHECK` (Sunday self-test) are consts; check-offs live in `S.hips[date]`
+  as a bool array. Ben is LEFT-handed: lead = RIGHT hip, and the copy says so.
 
 ## Hard rules
 
@@ -40,8 +45,27 @@ so offline works and no CDN is hit at runtime.
    non-ASCII through cp1252.
 3. **Stay single-file + sidecars.** No frameworks, no build step, no CDN dependencies.
    The app must work offline once cached.
-4. After editing `sw.js`-cached assets, bump the cache version constant in `sw.js` or
-   installed clients keep serving the old build.
+4. **Every deploy bumps TWO numbers together:** `VER` in `sw.js` (`gf-vX.Y.Z`) and `APP_VER`
+   in `index.html` (`X.Y.Z`). `APP_VER` shows in the TUNE footer and TUNE > APP - the only way
+   to tell from the phone which build is running. A byte-changed `sw.js` is also what
+   TRIGGERS the update on an installed phone, so a deploy without the bump never reaches it.
+5. **How a new build reaches an installed iPhone (v2.1 - do not weaken):** install fetches the
+   shell with `cache: 'reload'` (GitHub Pages serves `max-age=600`); navigations use
+   `fetch(url, {cache: 'no-store'})` and fall back to the cached shell only offline; on
+   `activate`, when an older `gf-` cache existed, the worker calls `client.navigate()` on every
+   open window (a home-screen app has no reload button; `pagehide` flushes the save first);
+   the page calls `registration.update()` on every return to the foreground (iOS resumes a
+   home-screen app without navigating); TUNE > APP > Check for update is the manual escape
+   hatch; `boot()` restores tab / date / day once from sessionStorage `gf-ui` after that reload.
+6. **Cache Storage is per ORIGIN and this origin is shared with Yardage Book.** The worker only
+   deletes caches starting `gf-`. (Through v2.0.2 it deleted every cache that was not its
+   own, wiping Yardage Book's offline shell on each Ground Force deploy.)
+7. **Testing the worker:** the built-in Browser pane cannot register a service worker. Use
+   Claude in Chrome, or headless Chrome with a throwaway `--user-data-dir` driven over the
+   DevTools protocol. Upgrade test: `git stash push -- index.html sw.js` (serve the live build),
+   load it twice, `git stash pop`, call `registration.update()` from the OLD page, and confirm
+   it reloads itself into the new build. Stash only those two files - never a README or other
+   work that is not yours.
 
 ## Deploy loop (PowerShell)
 

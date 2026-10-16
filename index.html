@@ -283,6 +283,17 @@ h2.disp{
   font-family:var(--mono); font-size:12px; letter-spacing:.09em; color:var(--dim);
 }
 .pill.on{background:var(--turf); border-color:var(--turf); color:var(--ink); font-weight:600}
+.hips{padding:16px 18px 10px}
+.hiphead{display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding-bottom:4px}
+.hipcount{font-family:var(--mono); font-size:11px; color:var(--dim); letter-spacing:.08em}
+.hipcount.full{color:var(--turf)}
+.hiprow{width:100%; display:flex; align-items:center; gap:12px; text-align:left; padding:9px 0; border-bottom:1px solid var(--line); min-height:52px}
+.hiprow .hn{flex:1; min-width:0}
+.hiprow .hn b{display:block; font-size:14.5px; font-weight:600; letter-spacing:-.005em}
+.hiprow .hn span{display:block; font-family:var(--mono); font-size:11px; color:var(--dim); letter-spacing:.03em; padding-top:2px; line-height:1.45}
+.hipck{flex:none; width:40px; height:40px; border:1px solid var(--line2); display:grid; place-items:center; color:var(--faint); font-size:17px; transition:all .12s var(--snap)}
+.hiprow.on .hipck{background:var(--turf); border-color:var(--turf); color:var(--ink)}
+.hiprow.on .hn b{color:color-mix(in srgb, var(--turf) 34%, var(--chalk))}
 .finish{
   width:100%; height:62px; margin:8px 0 14px;
   background:var(--accent); color:var(--ink);
@@ -610,6 +621,33 @@ const DESK = [
   ['Doorway or bar hang','30\u201345s']
 ];
 
+/* HIP RESET - daily evening block for early extension (added 2026-10-15).
+   Early extension is usually a hip problem: in the downswing the pelvis has to keep
+   turning open over the LEAD hip, and when that hip runs out of internal rotation the
+   pelvis pushes toward the ball instead. Ben is a lefty, so lead = RIGHT hip.
+   Long static holds live here (evening), not in the pre-swing list - holds of a
+   minute or more right before swinging can cost a little speed for a while. */
+const HIPS = [
+  ['90/90 switches', 'x10 slow - chest tall, hands off the floor if you can'],
+  ['90/90 lift-offs', '5/side, 3s hold - lift the BACK knee without leaning away'],
+  ['Couch stretch', '60-90s/side - glute squeezed, ribs down'],
+  ['Pigeon', '60s/side - or a figure-4 on your back if knees complain'],
+  ['Adductor rock-backs', 'x10/side - on hands and knees, flat back'],
+  ['Goblet squat hold', '60s - elbows pry knees out, heels down'],
+  ['Hip airplanes', '5/side, extra on the RIGHT leg - slow, hold a club or wall']
+];
+const HIPS_PRE = [
+  ['Hip CARs', '3 each direction per side - biggest slow circles'],
+  ['90/90 switches', 'x10'],
+  ['Hip airplanes', '3/side'],
+  ['Butt-to-chair', 'chair or bag just touching your butt at address. Backswing: LEFT glute stays on it. Downswing: RIGHT glute moves back to it. Butt leaving toward the ball = early extension. 10 swings no ball, then 10 balls']
+];
+const HIPS_CHECK = [
+  ['Seated hip rotation', 'bench edge, knees at 90, thighs still - swing each foot outward and compare right vs left. The right (lead) hip matters most'],
+  ['Overhead deep squat', 'feet shoulder width, arms overhead, sit deep. Heels lift = ankles. Chest drops forward = hips or upper back'],
+  ['Rule', 'stretch to a strong pull, never a sharp pinch in the front of the hip crease - a pinch is a physio question, not a stretch-harder one']
+];
+
 const TESTS = [
   {id:'broad', name:'Broad jump', unit:'in'},
   {id:'vert', name:'Vertical jump', unit:'in'},
@@ -661,6 +699,9 @@ function demoURL(ex){
 /* ---------- STATE + STORAGE ---------- */
 
 const KEY = 'gf-data-v1';
+/* The build number shown in the app. Keep it equal to VER in sw.js (minus the
+   'gf-v' prefix) - it is the only way to tell from the phone which build is running. */
+const APP_VER = '2.1.0';
 let S = null;           // app data
 let UI = {
   tab:'train', day:null, date:todayISO(), sheet:null, saveT:null,
@@ -671,7 +712,7 @@ function defaults(){
   return {
     v:1,
     settings:{ start: mondayOf(todayISO()), weekOverride:null, rest:90, accent:'#FF6A2B', unit:'lb', autoTimer:true, wakeLock:true, vib:true, bar:45 },
-    swaps:{}, targets:{}, logs:{}, tests:{w0:{},w12:{}}, desk:{},
+    swaps:{}, targets:{}, logs:{}, tests:{w0:{},w12:{}}, desk:{}, hips:{},
     meta:{ lastBackup:null, nudgedOn:null }
   };
 }
@@ -685,6 +726,7 @@ function normalize(d){
   for(const k in base.settings) if(d.settings[k]===undefined) d.settings[k] = base.settings[k];
   if(!d.tests) d.tests = {w0:{},w12:{}};
   if(!d.desk) d.desk = {};
+  if(!d.hips || typeof d.hips !== 'object' || Array.isArray(d.hips)) d.hips = {};   /* Hip Reset check-offs by date (v2.1) */
   if(!d.swaps) d.swaps = {};
   if(!d.targets) d.targets = {};
   if(!d.logs) d.logs = {};
@@ -1081,6 +1123,21 @@ function renderTrain(){
      + '<button class="pill'+(dk[1]?' on':'')+'" data-act="desk" data-i="1">PM \u2713</button>'
      + '<span class="dim small">5 min each \u00b7 renders are mobility windows</span></div></div>';
 
+  // hip reset: seven check-offs for the selected day, plus two reference lists
+  const hp = Array.isArray(S.hips[UI.date]) ? S.hips[UI.date] : [];
+  const hn = HIPS.filter((m, i) => hp[i]).length;
+  h += '<div class="card hips"><div class="hiphead"><div class="eyebrow">HIP RESET &middot; '+(isToday?'TONIGHT':'THIS DAY')+'</div>'
+     + '<span class="hipcount'+(hn===HIPS.length?' full':'')+'">'+hn+' / '+HIPS.length+'</span></div>';
+  HIPS.forEach((m, i) => {
+    h += '<button class="hiprow'+(hp[i]?' on':'')+'" data-act="hip" data-i="'+i+'" aria-pressed="'+(hp[i]?'true':'false')+'">'
+       + '<span class="hn"><b>'+esc(m[0])+'</b><span>'+esc(m[1])+'</span></span><span class="hipck">'+(hp[i]?'&#10003;':'')+'</span></button>';
+  });
+  h += '<details class="note"><summary>Before you hit balls</summary>';
+  for(const m of HIPS_PRE) h += '<p><b>'+esc(m[0])+'</b> &middot; '+esc(m[1])+'</p>';
+  h += '</details><details class="note"><summary>Sunday check</summary>';
+  for(const m of HIPS_CHECK) h += '<p><b>'+esc(m[0])+'</b> &middot; '+esc(m[1])+'</p>';
+  h += '</details></div>';
+
   // finish
   const isDone = log && log.done;
   h += '<button class="finish'+(isDone?' on':'')+'" data-act="finish">'+(isDone?'SESSION LOGGED \u2713':'FINISH SESSION')+'</button>';
@@ -1203,6 +1260,10 @@ function renderProgram(){
   h += '<div class="card pad"><div class="eyebrow">ANTI-DESK PROTOCOL \u00b7 2\u00d7 DAILY</div>';
   for(const [n,d] of DESK) h += '<div class="wrow"><span>'+esc(n)+'</span><span class="dim">'+esc(d)+'</span></div>';
   h += '<p class="bodytext">Plus one minute of movement every 45\u201360 min. This does more for your swing than any single lift \u2014 hip internal rotation and t-spine rotation are what desk work steals first and the swing needs most.</p></div>';
+
+  h += '<div class="card pad"><div class="eyebrow">HIP RESET &middot; DAILY, ABOUT 12 MIN</div>';
+  for(const [n,d] of HIPS) h += '<div class="wrow"><span>'+esc(n)+'</span><span class="dim">'+esc(d)+'</span></div>';
+  h += '<p class="bodytext">Early extension is usually a hip problem. In the downswing your pelvis has to keep turning open over your lead (right) hip; when that hip runs out of internal rotation, the pelvis pushes toward the ball instead. Do the long holds in the evening, not right before you swing. Check them off on TRAIN.</p></div>';
 
   h += '<div class="card pad"><div class="eyebrow">IF LIFE COMPRESSES A WEEK</div><p class="bodytext"><b>3 days:</b> D1, D3, D4. <b>2 days:</b> D3 + a hybrid (D1 jumps/squat + D4 swings/RDL). <b>1 day:</b> D3. Always D3.</p></div>';
 
@@ -1499,7 +1560,12 @@ function renderTune(){
     + '<div class="segrow"><button class="seg" data-act="exportclip">Copy JSON</button><button class="seg" data-act="import">Paste JSON</button><button class="seg danger" data-act="reset">Erase everything</button></div>'
     + '<p class="dim small">'+modeMsg+'</p></div>';
 
-  h += '<div class="foot">GROUND FORCE \u00b7 BUILT FOR BEN \u00b7 12 WEEKS, THEN WE RETEST</div>';
+  h += '<div class="card pad"><div class="eyebrow">APP</div>'
+    + '<div class="wrow"><span>Build</span><span class="mono">v'+APP_VER+'</span></div>'
+    + '<p class="dim small">New builds load on their own when you open the app online. If it ever looks behind, this pulls a fresh copy. Your logs are not touched.</p>'
+    + '<div class="segrow"><button class="seg" data-act="appupdate">Check for update</button></div></div>';
+
+  h += '<div class="foot">GROUND FORCE v'+APP_VER+' \u00b7 BUILT FOR BEN \u00b7 12 WEEKS, THEN WE RETEST</div>';
   el('view').innerHTML = h;
 }
 
@@ -1770,6 +1836,25 @@ function handleTap(e){
     save(); renderTrain();
     if(log.done) showStamp(log);
   }
+  else if(act==='hip'){
+    const i = +b.dataset.i;
+    if(!(i >= 0 && i < HIPS.length)) return;
+    if(!Array.isArray(S.hips[UI.date])) S.hips[UI.date] = HIPS.map(() => false);
+    S.hips[UI.date][i] = !S.hips[UI.date][i];
+    save(); renderTrain();
+  }
+  else if(act==='appupdate'){
+    /* reload() re-requests the page, and the worker answers navigations straight
+       from the network - so this always lands on the newest deployed build */
+    flushSave();
+    toast('Checking for a new build...');
+    const go = () => location.reload();
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.getRegistration()
+        .then(r => r ? r.update() : null).catch(() => {})
+        .then(() => setTimeout(go, 1200));
+    } else setTimeout(go, 300);
+  }
   else if(act==='desk'){
     const dk = S.desk[UI.date] || (S.desk[UI.date]=[false,false]);
     dk[+b.dataset.i] = !dk[+b.dataset.i];
@@ -1933,6 +2018,9 @@ async function boot(){
     }
   });
   window.addEventListener('pagehide', flushSave);
+  window.addEventListener('pagehide', ()=>{
+    try{ sessionStorage.setItem('gf-ui', UI.tab + '|' + UI.date + '|' + (UI.day || '')); }catch(e){}
+  });
 
   // keyboard: Escape closes the sheet/stamp (and resets a focused timer); Tab stays in the sheet
   document.addEventListener('keydown', e=>{
@@ -1952,6 +2040,19 @@ async function boot(){
     }
   });
 
+  /* The worker reloads this window when a new build lands. Put the user back where
+     they were instead of dumping them on TRAIN/today. One-shot; a cold launch has no
+     sessionStorage and starts on the defaults. */
+  try{
+    const snap = sessionStorage.getItem('gf-ui');
+    sessionStorage.removeItem('gf-ui');
+    if(snap){
+      const p = snap.split('|');
+      if(['train','program','progress','tune'].indexOf(p[0]) >= 0) UI.tab = p[0];
+      if(p[1] && p[1].length === 10 && !isNaN(Date.parse(p[1])) && p[1] <= todayISO()) UI.date = p[1];
+      if(p[2] && PROGRAM[p[2]]) UI.day = p[2];
+    }
+  }catch(e){}
   renderTimer();
   render();
   maybeNudgeBackup();
@@ -1960,7 +2061,16 @@ async function boot(){
 
   // offline shell
   if('serviceWorker' in navigator){
-    try{ navigator.serviceWorker.register('sw.js'); }catch(e){}
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+    /* iOS resumes a home-screen app without navigating, so the browser never
+       re-checks the worker by itself. Ask on every return to the foreground (at
+       most once a minute); a newer worker then reloads this window into its build. */
+    let swAsked = 0;
+    document.addEventListener('visibilitychange', ()=>{
+      if(document.visibilityState !== 'visible' || Date.now() - swAsked < 60000) return;
+      swAsked = Date.now();
+      navigator.serviceWorker.getRegistration().then(r => r ? r.update() : null).catch(()=>{});
+    });
   }
 }
 
